@@ -63,14 +63,23 @@ jobs:
                 git diff --exit-code
 
     tests:
-        name: Test with libddwaf release binaries (${{ matrix.runs-on }})
+        name: Test with libddwaf release binaries (${{ matrix.target }})
         strategy:
+            fail-fast: false
             matrix:
-                runs-on:
-                    - ubuntu-latest
-                    - macos-latest
-                    - ubuntu-24.04-arm
-                    - windows-latest
+                include:
+                    - runs-on: ubuntu-latest
+                      target: x86_64-unknown-linux-gnu
+                    - runs-on: macos-latest
+                      target: aarch64-apple-darwin
+                    - runs-on: ubuntu-24.04-arm
+                      target: aarch64-unknown-linux-gnu
+                    - runs-on: windows-latest
+                      target: x86_64-pc-windows-msvc
+                    - runs-on: windows-latest
+                      target: i686-pc-windows-msvc
+                    - runs-on: windows-11-arm
+                      target: aarch64-pc-windows-msvc
         runs-on: ${{ matrix.runs-on }}
         steps:
             - name: Checkout
@@ -79,13 +88,16 @@ jobs:
             - name: Cache
               uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
               with:
+                  key: ${{ matrix.target }}
                   save-if: ${{ github.ref == 'refs/heads/main' }}
+            - name: Install Target
+              run: rustup target add ${{ matrix.target }}
             - name: Run Tests
-              run: cargo test --all-targets ${{ env.CARGO_FEATURE_FLAGS }} && cargo test --doc ${{ env.CARGO_FEATURE_FLAGS }}
+              run: cargo test --all-targets --target ${{ matrix.target }} ${{ env.CARGO_FEATURE_FLAGS }} && cargo test --doc --target ${{ matrix.target }} ${{ env.CARGO_FEATURE_FLAGS }}
             - name: Run Dynamic Tests
-              run: cargo test --all-targets ${{ env.CARGO_FEATURE_FLAGS }} --features dynamic
+              run: cargo test --all-targets --target ${{ matrix.target }} ${{ env.CARGO_FEATURE_FLAGS }} --features dynamic
             - name: Run Dynamic Link Tests
-              run: cargo test --all-targets ${{ env.CARGO_FEATURE_FLAGS }} --features dynamic-link
+              run: cargo test --all-targets --target ${{ matrix.target }} ${{ env.CARGO_FEATURE_FLAGS }} --features dynamic-link
 
     source-tests-linux:
         name: Tests with libddwaf-src (${{ matrix.name }} | Linux)
